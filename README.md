@@ -18,6 +18,7 @@
 | [x-post-check-ja](skills/x-post-check-ja/) | 会社のXの投稿原稿を公開前に点検し、直す点・修正案・人が確かめる点を返す。 |
 | [task-brief-check-ja](skills/task-brief-check-ja/) | AIエージェントに渡す日本語の依頼文を点検し、決めることと書き直し案を返す。 |
 | [excel-tidy-ja](skills/excel-tidy-ja/) | 日本の業務で使うExcel・CSVの表を機械で読めるか点検し、修正案を示す。 |
+| [research-report-check-ja](skills/research-report-check-ja/) | 調査報告を資料と照らし、今直す箇所・回答を保留する問い・未確認のまま添える補足に分ける。 |
 
 ## 使い方
 
