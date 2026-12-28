@@ -78,11 +78,11 @@ def classify(value, lower, upper, inclusive):
         return "確かめる", "版を比較できない"
     if lower is not None and current < lower:
         # 表計算ソフトが2.10を数値の2.1に変えた場合を見落とさない。
-        if len(current) == 2 and any(
-            classify(value + zeros, lower, upper, inclusive)[0] == "対象"
-            for zeros in ("0", "00")
-        ):
-            return "確かめる", "版の末尾の0が落ちている可能性"
+        if len(current) == 2:
+            for count in range(1, len(str(lower[1])) + 1):
+                padded = (current[0], current[1] * 10**count)
+                if lower <= padded and (padded < upper or (inclusive and padded == upper)):
+                    return "確かめる", "版の末尾の0が落ちている可能性"
         return "対象外", "下限より前"
     if current > upper:
         return "対象外", "上限より新しい"
