@@ -10,6 +10,8 @@ from pathlib import Path
 
 FIELDS = {"製品名", "版", "使っている場所", "担当", "保守会社"}
 WARNING = "一覧にない製品と、組み込まれた製品は、この結果では分からない"
+# CP932とShift_JISの読み方で変わる文字は、製品名を比べるときに同じ文字として扱う。
+SAME_CHARACTERS = str.maketrans("〜−—‖", "～－―∥")
 
 
 def version(value):
@@ -25,8 +27,10 @@ def read_assets(path):
     try:
         content = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        # CP932では製品名の波ダッシュ「〜」が全角チルダ「～」に変わる。
-        content = data.decode("shift_jis")
+        try:
+            content = data.decode("cp932")
+        except UnicodeDecodeError:
+            raise ValueError("製品一覧の文字を読めません。UTF-8で保存し直してください") from None
     reader = csv.reader(io.StringIO(content, newline=""), strict=True)
     header = next(reader, [])
     if len(header) != len(FIELDS) or set(header) != FIELDS:
@@ -46,9 +50,13 @@ def read_assets(path):
         yield line, row["製品名"], row["版"]
 
 
+def unify(name):
+    return name.translate(SAME_CHARACTERS)
+
+
 def similar(left, right):
     def normalize(name):
-        return "".join(unicodedata.normalize("NFKC", name).casefold().split())
+        return "".join(unicodedata.normalize("NFKC", unify(name)).casefold().split())
 
     a, b = normalize(left), normalize(right)
     return a in b or b in a or SequenceMatcher(None, a, b).ratio() >= 0.75
@@ -74,7 +82,7 @@ def classify(value, lower, upper, inclusive):
 def match(args, lower, upper):
     results = []
     for line, name, value in read_assets(args.csv):
-        if name == args.product:
+        if unify(name) == unify(args.product):
             label, reason = classify(value, lower, upper, args.through is not None)
         elif similar(name, args.product):
             label, reason = "確かめる", "製品名が似ているため同一か不明"
