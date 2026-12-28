@@ -12,6 +12,8 @@ FIELDS = {"製品名", "版", "使っている場所", "担当", "保守会社"}
 WARNING = "一覧にない製品と、組み込まれた製品は、この結果では分からない"
 # CP932とShift_JISの読み方で変わる文字は、製品名を比べるときに同じ文字として扱う。
 SAME_CHARACTERS = str.maketrans("〜−—‖", "～－―∥")
+# 似た名前を探すときだけ、見分けにくい横棒をハイフンにそろえる。
+HYPHENS = str.maketrans(dict.fromkeys("‐‑–—―−ー", "-"))
 
 
 def version(value):
@@ -34,7 +36,10 @@ def read_assets(path):
     reader = csv.reader(io.StringIO(content, newline=""), strict=True)
     header = next(reader, [])
     if len(header) != len(FIELDS) or set(header) != FIELDS:
-        raise ValueError("見出しは 製品名,版,使っている場所,担当,保守会社 の5列です")
+        raise ValueError(
+            "見出しは 製品名,版,使っている場所,担当,保守会社 の5列です。"
+            "文字化けしている場合はUTF-8で保存し直してください"
+        )
     while True:
         line = reader.line_num + 1
         values = next(reader, None)
@@ -56,7 +61,8 @@ def unify(name):
 
 def similar(left, right):
     def normalize(name):
-        return "".join(unicodedata.normalize("NFKC", unify(name)).casefold().split())
+        name = unicodedata.normalize("NFKC", unify(name)).translate(HYPHENS)
+        return "".join(name.casefold().split())
 
     a, b = normalize(left), normalize(right)
     return a in b or b in a or SequenceMatcher(None, a, b).ratio() >= 0.75
@@ -71,6 +77,12 @@ def classify(value, lower, upper, inclusive):
     if current is None or len(current) != len(upper):
         return "確かめる", "版を比較できない"
     if lower is not None and current < lower:
+        # 表計算ソフトが2.10を数値の2.1に変えた場合を見落とさない。
+        if len(current) == 2 and any(
+            classify(value + zeros, lower, upper, inclusive)[0] == "対象"
+            for zeros in ("0", "00")
+        ):
+            return "確かめる", "版の末尾の0が落ちている可能性"
         return "対象外", "下限より前"
     if current > upper:
         return "対象外", "上限より新しい"
@@ -81,7 +93,10 @@ def classify(value, lower, upper, inclusive):
 
 def match(args, lower, upper):
     results = []
-    for line, name, value in read_assets(args.csv):
+    assets = list(read_assets(args.csv))
+    if not assets:
+        raise ValueError("製品が1行もありません")
+    for line, name, value in assets:
         if unify(name) == unify(args.product):
             label, reason = classify(value, lower, upper, args.through is not None)
         elif similar(name, args.product):
