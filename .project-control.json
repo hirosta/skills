@@ -4,7 +4,7 @@
   "repository": "hirosta/skills",
   "base_branch": "main",
   "approver_user_id": 6889053,
-  "runner_revision": "78ca8c439cc72e331c62d1af985e93b8b47b89bd",
+  "runner_revision": "69efba6a341916e83c3ca6f721d3d1ec7c647bec",
   "agent_label": "com.hirosta.skills.ai-issues",
   "paths": {
     "state": "runtime/ai-issue-runner",
